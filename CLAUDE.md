@@ -1,6 +1,6 @@
-# CLAUDE.md: Auskunft
+# CLAUDE.md: Sherlock
 
-**What this is.** Auskunft is a hackathon monorepo for a GDPR Art. 15 access-request autopilot, built on 2 Dec 2026 by two people. Each person runs their own Claude Code session in parallel.
+**What this is.** Sherlock is a hackathon monorepo for a GDPR Art. 15 access-request autopilot, built on 2 Dec 2026 by two people. Each person runs their own Claude Code session in parallel.
 
 **Where the spec lives.** The full product spec, API contract and build plan are in **`docs/PRD.md`**, the single source of truth. Read it before writing code.
 
@@ -61,7 +61,7 @@ uv run python -m scripts.seed_db --reset               # tables, items, embeddin
 uv run uvicorn app.main:app --reload --port 8000
 uv run pytest -q
 bash scripts/smoke_api.sh
-uv run python -m eval.run_eval --systems auskunft,auskunft_no_agent,keyword_presidio
+uv run python -m eval.run_eval --systems sherlock,sherlock_no_agent,keyword_presidio
 uv run python -m scripts.export_golden --case <case_id>
 ```
 
