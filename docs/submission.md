@@ -1,11 +1,11 @@
-# Auskunft: submission answers
+# Sherlock: submission answers
 
 > Working draft. Every number marked **TODO** is filled in from Track A's measured eval (`backend/eval/results/latest.md`). Do not submit a TODO. Numbers marked *(verify)* come from desk research and must be checked against the source before they go on a slide.
 
 **Links**
-- Live product: https://auskunft.vercel.app (live backend URL: TODO)
-- Replay fallback (works with the backend off): https://auskunft.vercel.app, Settings → Replay
-- Pitch slides: TODO
+- Live product: https://sherlock-gdpr.vercel.app (backend API: https://sherlock-ynnh.onrender.com)
+- Replay fallback (works with the backend off): https://sherlock-gdpr.vercel.app/settings → Data source → Replay
+- Pitch slides: https://claude.ai/artifact/1Hka4LWRoZvENiZshc4yuK (share it publicly from the deck's Share menu, then test in incognito)
 - Repo: https://github.com/NishankKS/NishankKS-Auskunft
 - Eval table: `docs/eval/results.md`
 
@@ -19,7 +19,7 @@
 
 **How often, and what they do today.** Each request means searching mailboxes, the CRM, the shop, tickets, chat and call notes by hand, deciding which records belong to *this* person when names collide, blacking out everyone else, mapping it to the record of processing activities, and drafting the letter. TODO: one DPO quote, hours per request and requests per month from our own conversations. Two ways to fail: miss data (complaints, damages under Art. 82, fines up to 4% of turnover under Art. 83(5)(b)) or send someone else's data, which is itself a reportable breach (Art. 33). The tempting shortcut, pasting mailboxes into a consumer chatbot, creates a new transfer risk.
 
-**What Auskunft does.** An access request arrives by email. Auskunft identifies the requester (and excludes look-alikes with the same name), searches seven systems, including an agent that finds indirect references such as "the blender lady from Altona", classifies every candidate record with a verbatim evidence quote, redacts third parties at span level, and drafts the complete Art. 15 package in German with an English preview. A human verifies identity before the run and approves before anything is sent.
+**What Sherlock does.** An access request arrives by email. Sherlock identifies the requester (and excludes look-alikes with the same name), searches seven systems, including an agent that finds indirect references such as "the blender lady from Altona", classifies every candidate record with a verbatim evidence quote, redacts third parties at span level, and drafts the complete Art. 15 package in German with an English preview. A human verifies identity before the run and approves before anything is sent.
 
 **Would they pay.** Pricing hypothesis (to validate): Starter €149/month (10 requests), Business €499/month (50 requests, API/n8n), DPO Partner €12 per request, white-label. The pricing page links to Stripe test-mode Payment Links (TODO: add the links). TODO: willingness-to-pay signal from DPO conversations.
 
@@ -41,19 +41,19 @@ All product-path models run on **Nebius Token Factory** with zero data retention
 
 ## 3. Measurable model advantage
 
-Dataset: 12 synthetic requesters, 650 records across 7 systems, 133 gold items, 191 labelled third-party spans. Fully synthetic, seed 42. Metrics micro-averaged (definitions in PRD §13.2). Measured 2 Dec 2026, LLM cache off.
+Dataset: 12 synthetic requesters, 650 records across 7 systems, 133 gold items, 191 labelled third-party spans. Fully synthetic, seed 42. Metrics micro-averaged (definitions in PRD §13.2). Measured 2 Dec 2026, LLM cache off (Sherlock row re-measured with the final code).
 
 | System | Item recall | Item precision | Different-person records | Third-party leaks | Redaction F1 | $ per request | Median s |
 |---|---|---|---|---|---|---|---|
-| **Auskunft (Nemotron 3.5 Lightning)** | **0.98** | **1.00** | **0** | **0** | 0.90 | **$0.0038** | 49.6 |
-| Without the search agent (ablation) | 0.91 | 1.00 | 0 | 0 | 0.93 | $0.0016 | 11.9 |
-| Keyword search + Presidio (today's practice) | 0.78 | 0.90 | 12 | 113 | 0.31 | $0 | 0.3 |
-| Same pipeline on gpt-oss-120b (larger open model) | 1.00 | 0.72 | 8 | 0 | 1.00 | $0.0215 | 47.2 |
+| **Sherlock (Nemotron 3.5 Lightning)** | **1.000** | **1.000** | **0** | **0** | 0.938 | **$0.0039** | **24.3** |
+| Without the search agent (ablation) | 0.910 | 1.000 | 0 | 0 | 0.929 | $0.0016 | 11.9 |
+| Keyword search + Presidio (today's practice) | 0.782 | 0.897 | 12 | 113 | 0.312 | $0 | 0.3 |
+| Same pipeline on gpt-oss-120b (larger open model) | 1.000 | 0.715 | 8 | 0 | 0.997 | $0.0215 | 47.2 |
 
-- **vs today's practice**: recall 0.98 vs 0.78; 0 vs 12 records of a different person; 0 vs 113 third-party leaks.
-- **What the agent adds**: +7 points of recall (0.91 → 0.98). It found 10 of the 12 records that mention the requester only by description ("die Blender-Dame aus Altona"), with no name or identifier.
-- **vs a 4x larger model**: gpt-oss-120b as the agent gets recall 1.00 but includes 8 other people's records (precision 0.72), at 5.7x the cost. (Prompts were tuned on Nemotron.)
-- **Cost and latency**: $0.0038 per request at Nebius list prices, about 60–90 model calls per request; median 49.6 s on venue Wi-Fi.
+- **vs today's practice**: recall 1.000 vs 0.782; 0 vs 12 records of a different person; 0 vs 113 third-party leaks.
+- **What the agent adds**: +9 points of recall (0.910 → 1.000): without the agent about 12 of 133 gold records are missed; with it, none. The agent finds records that mention the requester only by description ("die Blender-Dame aus Altona"), with no name or identifier.
+- **vs a 4x larger model**: gpt-oss-120b as the agent gets recall 1.000 but includes 8 other people's records (precision 0.715), at 5.5x the cost. (Prompts were tuned on Nemotron.)
+- **Cost and latency**: $0.0039 per request at Nebius list prices, about 60–90 model calls per request; median 24.3 s per request.
 
 Full table: `docs/eval/results.md` (source `backend/eval/results/latest.json`). Live demo case (Anna, S01): 15 of 15 records found, 0 wrong-person records, 69 redactions, 0 leaks, QA passed.
 
@@ -68,7 +68,7 @@ Full table: `docs/eval/results.md` (source `backend/eval/results/latest.json`). 
 
 ## 5. NVIDIA Nemotron bounty
 
-NVIDIA Nemotron 3.5 Lightning is the agent brain of Auskunft. It:
+NVIDIA Nemotron 3.5 Lightning is the agent brain of Sherlock. It:
 1. extracts the request into a structured profile;
 2. adjudicates identity between same-name customers;
 3. runs a bounded, tool-using search (at most 8 tool calls) for indirect references the identifier sweep misses: descriptions, nicknames, product plus place;
@@ -76,10 +76,10 @@ NVIDIA Nemotron 3.5 Lightning is the agent brain of Auskunft. It:
 5. proposes third-party spans for redaction;
 6. writes the letter summary.
 
-**Why it matters.** An access request is dozens to hundreds of short, structured decisions. A 3B-active MoE makes per-record triage affordable ($0.0038 per request) and fast (49.6 s median per request), so a DPO can check every decision instead of skimming.
+**Why it matters.** An access request is dozens to hundreds of short, structured decisions. A 3B-active MoE makes per-record triage affordable ($0.0039 per request) and fast (24.3 s median per request), so a DPO can check every decision instead of skimming.
 
-**How we get the most out of it**: strict JSON schemas (thinking off), a bounded tool loop with state kept in code, parallel per-record calls, verbatim-evidence checks, deterministic validators and an automated leak check around the model, gpt-oss-120b as an independent judge, and an ablation that shows the search agent adds +7 points of recall (0.91 to 0.98) by finding 10 of 12 description-only records.
+**How we get the most out of it**: strict JSON schemas (thinking off), a bounded tool loop with state kept in code, parallel per-record calls, verbatim-evidence checks, deterministic validators and an automated leak check around the model, gpt-oss-120b as an independent judge, and an ablation that shows the search agent adds +9 points of recall (0.910 to 1.000) by finding the description-only records that keyword and identifier search miss.
 
 ## 6. Pitch slides
 
-TODO: public link, tested in an incognito window. Covers all six criteria in 5 minutes including the live demo (PRD §19.3).
+https://claude.ai/artifact/1Hka4LWRoZvENiZshc4yuK — 12 slides: problem (2–3), live demo (4), how it works (5), models and Token Factory (6), measured advantage (7–8), responsible design (9), business (10), why open weights (11), close (12). Speaker notes follow PRD §19.3. Bracketed placeholders (team names, DPO quote and figures, the ask) must be filled before presenting. TODO: share publicly and test in incognito.

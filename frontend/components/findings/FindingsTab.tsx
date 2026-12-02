@@ -2,7 +2,8 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { Search, Sparkles } from "lucide-react";
+import { Image as ImageIcon, Search, Sparkles, TriangleAlert } from "lucide-react";
+import { Button } from "@/components/ui/button";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
 import { qk, useFindings } from "@/lib/hooks/queries";
@@ -15,13 +16,14 @@ import { Chip, RelationBadge, SourceIcon } from "@/components/shell/badges";
 import { ItemDrawer } from "./ItemDrawer";
 import { cn } from "@/lib/utils";
 
-type Filter = "all" | "included" | "review" | "excluded" | "other";
+type Filter = "all" | "included" | "review" | "excluded" | "other" | "images";
 const FILTERS: { id: Filter; label: string; test: (f: Finding) => boolean }[] = [
   { id: "all", label: "All", test: () => true },
   { id: "included", label: "Included", test: (f) => f.included },
   { id: "review", label: "Needs review", test: (f) => f.included && f.needs_review },
   { id: "excluded", label: "Excluded", test: (f) => !f.included },
   { id: "other", label: "Different person", test: (f) => f.relation === "other_person" },
+  { id: "images", label: "Images", test: (f) => !!f.has_image },
 ];
 
 const FOUND_BY_LABEL = { identifier: "Identifier", thread: "Thread", agent_search: "Agent" } as const;
@@ -49,11 +51,12 @@ export function FindingsTab({ c }: { c: CaseDetail }) {
   const [openItem, setOpenItem] = useState<string | null>(null);
   const patch = usePatchFinding(c.id);
 
-  if (!c.latest_run_id) return <Empty>No findings yet. Run Auskunft first.</Empty>;
+  if (!c.latest_run_id) return <Empty>No findings yet. Run Sherlock first.</Empty>;
   if (running) return <Empty>The run is still in progress. Findings appear when it completes.</Empty>;
   if (isLoading) return <Skeleton className="h-64 w-full" />;
   if (isError || !data) return <Empty>Could not load findings. <button className="text-primary underline" onClick={() => refetch()}>Retry</button></Empty>;
 
+  const reviewCount = data.filter((f) => f.included && f.needs_review).length;
   const needle = q.trim().toLowerCase();
   const rows = data
     .filter(FILTERS.find((f) => f.id === filter)!.test)
@@ -62,6 +65,12 @@ export function FindingsTab({ c }: { c: CaseDetail }) {
 
   return (
     <div className="space-y-4">
+      {reviewCount > 0 && filter !== "review" && (
+        <div role="status" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning/40 bg-warning-soft px-4 py-3">
+          <p className="flex items-center gap-2 text-sm font-medium text-warning-strong"><TriangleAlert className="size-4" /> {reviewCount} {reviewCount === 1 ? "record needs" : "records need"} your review before approval</p>
+          <Button size="sm" variant="outline" onClick={() => setFilter("review")}>Review now</Button>
+        </div>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="flex flex-wrap gap-1.5">
           {FILTERS.map((f) => (
@@ -84,7 +93,7 @@ export function FindingsTab({ c }: { c: CaseDetail }) {
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border shadow-sm">
+      <div className="overflow-x-auto rounded-xl border bg-card shadow-sm">
         <table className="w-full text-sm">
           <thead className="bg-surface text-left text-xs text-muted-foreground">
             <tr>
@@ -114,6 +123,7 @@ export function FindingsTab({ c }: { c: CaseDetail }) {
                   <div className="flex items-center gap-2">
                     <SourceIcon source={f.source} />
                     <span className="truncate font-medium text-foreground">{f.title}</span>
+                    {f.has_image && <ImageIcon className="size-3.5 shrink-0 text-primary" aria-label="Has an image" />}
                     {f.needs_review && f.included && <span className="shrink-0 rounded-md bg-warning-soft px-1.5 py-0.5 text-[11px] font-medium text-warning-strong">Review</span>}
                     {f.reviewer_override && <span className="shrink-0 text-[11px] text-muted-foreground">edited</span>}
                   </div>

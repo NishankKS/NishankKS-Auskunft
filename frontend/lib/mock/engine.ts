@@ -175,6 +175,15 @@ export class MockEngine implements Api {
     return this.getCase(id);
   }
 
+  async simulateLetter() {
+    const c = await this.simulateEmail();
+    const stored = this.cases.get(c.id)!;
+    stored.raw_email = { ...stored.raw_email, from: "Briefpost (gescannt)", to: "Kesselberg Home GmbH, Datenschutz" };
+    stored.identity_hint = null; // no sender address on paper; identity is checked by hand
+    stored.source_image_url = "/mock/letter.svg";
+    return this.getCase(c.id);
+  }
+
   async verify(id: string, req: VerifyRequest) {
     const c = this.getCaseOr404(id);
     c.identity_verified = req.verified;
@@ -326,7 +335,7 @@ export class MockEngine implements Api {
     const blob = new Blob([JSON.stringify(pkg, null, 2)], { type: "application/json" });
     const a = document.createElement("a");
     a.href = URL.createObjectURL(blob);
-    a.download = `auskunft_${caseId}.json`;
+    a.download = `sherlock-${caseId}.json`;
     a.click();
     URL.revokeObjectURL(a.href);
   }

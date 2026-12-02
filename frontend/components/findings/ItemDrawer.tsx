@@ -13,6 +13,13 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Chip, RelationBadge, SourceIcon } from "@/components/shell/badges";
 import { RedactedText, RedactionLegend } from "./RedactedText";
 import { usePatchFinding } from "./FindingsTab";
+import { ImageViewer } from "./ImageViewer";
+
+function ItemImage({ item }: { item: ItemDetail }) {
+  const blackedOut = item.spans.filter((s) => s.action === "redact" && s.kind !== "employee").length;
+  // key: reset the view mode when another record opens in the drawer
+  return <ImageViewer key={item.item_id} original={item.image_url!} redacted={item.redacted_image_url} blackedOut={blackedOut} title={item.title} />;
+}
 
 export function ItemDrawer({ caseId, itemId, onClose }: { caseId: string; itemId: string | null; onClose: () => void }) {
   const qc = useQueryClient();
@@ -58,13 +65,14 @@ export function ItemDrawer({ caseId, itemId, onClose }: { caseId: string; itemId
             </SheetHeader>
 
             <div className="space-y-5 p-6">
+              {item.image_url && <ItemImage item={item} />}
               <div className="rounded-xl border bg-surface p-4">
                 <RedactedText text={item.text} spans={item.spans} onToggle={f?.included ? (s) => patchSpan.mutate(s) : undefined} pending={patchSpan.isPending ? patchSpan.variables?.id : null} />
               </div>
               <RedactionLegend />
 
               {f && (
-                <div className="space-y-3 rounded-xl border p-4">
+                <div className="space-y-3 rounded-xl border bg-card p-4">
                   <h4 className="text-sm font-semibold">Why</h4>
                   <p className="text-sm">{f.rationale}</p>
                   <blockquote className="flex items-start gap-2 border-l-2 border-primary/40 pl-3 text-sm italic">

@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
 import {
-  ArrowRight, Check, CircleCheck, FileSearch, FileText, Fingerprint, Loader2, Mail, Play, ScanSearch, ShieldCheck, ShieldOff, UserX,
+  ArrowRight, Check, CircleCheck, FileSearch, FileText, Fingerprint, Loader2, Mail, Play, ScanEye, ScanSearch, ShieldCheck, ShieldOff, UserX,
 } from "lucide-react";
 import { qk, useHealth, usePackage } from "@/lib/hooks/queries";
 import { STEPS, useRunStream, type RunStreamState, type ToolCallEvent } from "@/lib/sse";
@@ -16,6 +16,7 @@ import { RelationBadge } from "@/components/shell/badges";
 import { useStartRun } from "@/components/case/CaseHeader";
 import type { Tab } from "@/components/case/tabs";
 import { AnimatedNumber } from "./AnimatedNumber";
+import { SherlockMark } from "@/components/brand/SherlockMark";
 import { cn } from "@/lib/utils";
 
 const STEP_ICON: Record<StepId, typeof Mail> = {
@@ -39,10 +40,10 @@ export function RunTab({ c, setTab }: { c: CaseDetail; setTab: (t: Tab) => void 
     return (
       <div className="rounded-xl border border-dashed p-12 text-center">
         <p className="text-sm text-muted-foreground">
-          {c.identity_verified ? "No run yet. Start Auskunft to search all systems for this requester." : "Verify the requester's identity first, then run Auskunft."}
+          {c.identity_verified ? "No run yet. Start Sherlock to search all systems for this requester." : "Verify the requester's identity first, then run Sherlock."}
         </p>
         <Button className="mt-4" onClick={() => start.mutate()} disabled={!c.identity_verified || start.isPending}>
-          <Play /> Run Auskunft
+          <Play /> Run Sherlock
         </Button>
       </div>
     );
@@ -57,6 +58,15 @@ export function RunTab({ c, setTab }: { c: CaseDetail; setTab: (t: Tab) => void 
       <div className="grid gap-6 lg:grid-cols-[1fr_340px]">
         <RunTimeline s={s} />
         <div className="space-y-6">
+          {(s.status === "running" || s.status === "connecting") && (
+            <div className="flex items-center gap-4 rounded-xl border bg-info-soft p-4 shadow-sm">
+              <SherlockMark size={64} scanning title="Sherlock is investigating" />
+              <div>
+                <p className="text-sm font-semibold text-subject-foreground">Sherlock is investigating</p>
+                <p className="text-xs text-muted-foreground">Searching every system for this requester.</p>
+              </div>
+            </div>
+          )}
           <LiveCounters s={s} />
           <ModelCard />
         </div>
@@ -76,7 +86,7 @@ function CompletionBanner({ s, caseId, onReview }: { s: RunStreamState; caseId: 
         <CircleCheck className="size-5 text-success" />
         <p className="text-sm">
           <span className="font-semibold">Draft ready in {m.duration_s?.toFixed(0)}s for {fmtUsd(m.cost_usd)}</span>
-          <span className="text-muted-foreground">: {m.items_included} records · {m.redactions} redactions · <span className={cn("font-medium", leak?.status === "pass" ? "text-success" : "text-danger")}>{leakText}</span></span>
+          <span className="text-muted-foreground">: {m.items_included} records · {m.redactions} redactions · <span className={cn("font-medium", leak?.status === "pass" ? "text-success" : "text-danger")}>{leakText}</span>{m.needs_review ? <span className="font-medium text-warning-strong"> · {m.needs_review} to review</span> : null}</span>
         </p>
       </div>
       <Button onClick={onReview}>Review findings <ArrowRight /></Button>
@@ -86,7 +96,7 @@ function CompletionBanner({ s, caseId, onReview }: { s: RunStreamState; caseId: 
 
 function RunTimeline({ s }: { s: RunStreamState }) {
   return (
-    <ol className="rounded-xl border p-5 shadow-sm">
+    <ol className="rounded-xl border bg-card p-5 shadow-sm">
       {STEPS.map(({ id }, i) => {
         const st = s.steps[id];
         const Icon = STEP_ICON[id];
@@ -97,7 +107,7 @@ function RunTimeline({ s }: { s: RunStreamState }) {
               className={cn(
                 "flex size-9 shrink-0 items-center justify-center rounded-full border transition-colors",
                 st.state === "done" && "border-primary bg-primary text-primary-foreground",
-                st.state === "running" && "border-primary bg-info-soft text-primary",
+                st.state === "running" && "border-primary bg-info-soft text-primary ring-4 ring-primary/15 animate-pulse motion-reduce:animate-none",
                 st.state === "pending" && "bg-surface text-muted-foreground",
               )}
             >
@@ -122,10 +132,10 @@ function RunTimeline({ s }: { s: RunStreamState }) {
                   </AnimatePresence>
                 </ul>
               )}
-              {id === "search" && s.toolCalls.length > 0 && (
+              {s.toolCalls.some((t) => t.step === id) && (
                 <div className="mt-2 flex flex-col items-start gap-1.5">
                   <AnimatePresence initial={false}>
-                    {s.toolCalls.map((t) => <ToolCallChip key={t.seq} t={t} />)}
+                    {s.toolCalls.filter((t) => t.step === id).map((t) => <ToolCallChip key={t.seq} t={t} />)}
                   </AnimatePresence>
                 </div>
               )}
@@ -145,6 +155,7 @@ function RunTimeline({ s }: { s: RunStreamState }) {
 
 function ToolCallChip({ t }: { t: ToolCallEvent }) {
   const agent = !["identifier_sweep", "thread_expansion"].includes(t.tool);
+  const vision = t.tool === "read_image" || t.tool === "read_letter";
   const arg = t.args.query ?? t.args.item_id ?? t.args.reason ?? Object.entries(t.args).map(([k, v]) => `${k}: ${v}`).join(", ");
   return (
     <motion.span
@@ -155,7 +166,10 @@ function ToolCallChip({ t }: { t: ToolCallEvent }) {
       )}
       title={JSON.stringify(t.args)}
     >
+      {vision && <ScanEye className="mr-1 inline size-3.5 align-[-2px]" aria-label="Read by Nemotron VL" />}
       {t.tool}({typeof arg === "string" && (t.args.query || t.args.item_id) ? `"${arg}"` : String(arg)}) → {t.result_count}
+      {t.tool === "read_image" && " third-party boxes"}
+      {t.tool === "read_letter" && " lines"}
       <span className="ml-2 text-muted-foreground">{t.duration_ms}ms</span>
     </motion.span>
   );
@@ -212,7 +226,7 @@ function LiveCounters({ s }: { s: RunStreamState }) {
     ["Elapsed", elapsed, (n) => `${n.toFixed(1)}s`],
   ];
   return (
-    <div className="rounded-xl border p-5 shadow-sm">
+    <div className="rounded-xl border bg-card p-5 shadow-sm">
       <h3 className="mb-3 text-sm font-semibold">Live counters</h3>
       <dl className="grid grid-cols-2 gap-x-4 gap-y-3">
         {rows.map(([label, v, f, cls]) => (
@@ -232,7 +246,7 @@ function ModelCard() {
   const { data: h } = useHealth();
   if (!h) return null;
   return (
-    <div className="rounded-xl border p-5 text-sm shadow-sm">
+    <div className="rounded-xl border bg-card p-5 text-sm shadow-sm">
       <h3 className="mb-3 font-semibold">Model</h3>
       <dl className="grid grid-cols-[90px_1fr] gap-y-1.5">
         <dt className="text-muted-foreground">Agent</dt><dd className="font-medium">{modelShortName(h.models.agent)}</dd>
