@@ -199,7 +199,9 @@ def latest_run_id(case_id: str, run_id: str | None = None) -> str:
 
 @router.get("/cases/{case_id}/findings", response_model=list[s.Finding])
 def findings(case_id: str, run_id: str | None = None) -> list[s.Finding]:
-    rid = latest_run_id(case_id, run_id)
+    rid = run_id or get_case(case_id).latest_run_id
+    if not rid:
+        return []
     with session() as db:
         rows = db.exec(select(m.Finding).where(m.Finding.run_id == rid)).all()
     out = [finding_out(f) for f in rows]
@@ -348,7 +350,7 @@ def approve(case_id: str, req: s.ApproveRequest, bg: BackgroundTasks) -> s.CaseD
 @router.get("/cases/{case_id}/export.json")
 def export_json(case_id: str):
     pkg = s.Package(**package_for(case_id)).model_dump(mode="json")
-    return JSONResponse(pkg, headers={"Content-Disposition": f'attachment; filename="auskunft-{case_id}.json"'})
+    return JSONResponse(pkg, headers={"Content-Disposition": f'attachment; filename="sherlock-{case_id}.json"'})
 
 
 def audit_list(case_id: str) -> list[s.AuditEvent]:
